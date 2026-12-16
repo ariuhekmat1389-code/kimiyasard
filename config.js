@@ -1,1 +1,0 @@
-window.KIMIASAR_GOOGLE_CLIENT_ID = "";

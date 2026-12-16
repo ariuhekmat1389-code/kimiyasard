@@ -872,12 +872,10 @@ function loadState() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     return {
       completedTopics: Array.isArray(saved.completedTopics) ? saved.completedTopics : [],
-      theme: saved.theme === "dark" ? "dark" : "light",
-      user: saved.user || null,
-      googleProfile: saved.googleProfile || null
+      theme: saved.theme === "dark" ? "dark" : "light"
     };
   } catch {
-    return { completedTopics: [], theme: "light", user: null, googleProfile: null };
+    return { completedTopics: [], theme: "light" };
   }
 }
 
@@ -1281,63 +1279,91 @@ function showQuizResult() {
   document.getElementById("retryQuiz").addEventListener("click", startQuiz);
 }
 
-function decodeGoogleCredential(credential) {
-  try {
-    const payload = credential.split(".")[1];
-    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const json = decodeURIComponent(atob(normalized).split("").map(char => `%${(`00${char.charCodeAt(0).toString(16)}`).slice(-2)}`).join(""));
-    return JSON.parse(json);
-  } catch {
-    return null;
-  }
-}
+const GITHUB_FUNCTIONS = "/.netlify/functions";
+let githubUser = null;
+let githubSessionError = "";
 
-function startGoogleSignIn() {
-  const clientId = window.KIMIASAR_GOOGLE_CLIENT_ID;
-  const message = document.getElementById("googleMessage");
-  if (!clientId) {
-    if (message) message.textContent = "Client ID Google هنوز تنظیم نشده است.";
-    showToast("برای ورود Google باید Client ID دامنه فعال شود.");
-    return;
-  }
-  if (!window.google?.accounts?.id) {
-    if (message) message.textContent = "سرویس Google هنوز آماده نشده است؛ چند لحظه دیگر دوباره تلاش کن.";
-    return;
-  }
-  window.google.accounts.id.initialize({
-    client_id: clientId,
-    callback: response => {
-      const profile = decodeGoogleCredential(response.credential);
-      if (!profile?.sub) {
-        if (message) message.textContent = "اطلاعات Google تأیید نشد.";
-        return;
-      }
-      appState.user = profile.email || `google-${profile.sub.slice(-6)}`;
-      appState.googleProfile = {
-        name: profile.name || "",
-        email: profile.email || "",
-        picture: profile.picture || ""
-      };
-      saveState();
-      dialog.close();
-      updateLoginButton();
-      showToast("ورود با Google انجام شد.");
+async function refreshGitHubSession() {
+  githubSessionError = "";
+  try {
+    const response = await fetch(`${GITHUB_FUNCTIONS}/github-session`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    const result = await response.json();
+    if (!response.ok || !result || !Object.prototype.hasOwnProperty.call(result, "user")) {
+      throw new Error("GitHub session endpoint returned an invalid response.");
     }
-  });
-  window.google.accounts.id.prompt();
+    githubUser = result.user;
+    return true;
+  } catch (error) {
+    console.error("Could not verify the GitHub sign-in session.", error);
+    githubUser = null;
+    githubSessionError = "وضعیت ورود بررسی نشد؛ اتصال سایت را بررسی و دوباره تلاش کن.";
+    return false;
+  } finally {
+    updateLoginButton();
+  }
 }
 
 function openLogin() {
-  openDialog("ورود به کیمیاسرد", "ورود با حساب Google",
-    `<div id="authPane"><div class="google-demo"><div class="google-mark">G</div><p>با حساب Google وارد حساب کیمیاسرد شوید. پیشرفت یادگیری و اطلاعات این مرورگر ذخیره می‌شود.</p><button type="button" class="google-button" id="googleDemo">ادامه با Google</button><small id="googleMessage"></small></div></div>
-    <p class="auth-footnote">ورود Google در نشر عمومی پس از ثبت دامنه در Google OAuth فعال می‌شود؛ اطلاعات حساس حساب در سرور ذخیره نمی‌شود.</p>`);
-  document.getElementById("googleDemo").addEventListener("click", startGoogleSignIn);
+  if (githubUser) {
+    const avatar = githubUser.avatarUrl
+      ? `<img class="github-avatar" src="${escapeAttribute(githubUser.avatarUrl)}" alt="">`
+      : `<span class="github-mark" aria-hidden="true">GH</span>`;
+    const displayName = githubUser.name
+      ? `<strong>${escapeHtml(githubUser.name)}</strong>`
+      : "";
+    openDialog("حساب کیمیاسرد", "حساب GitHub",
+      `<div class="github-account">${avatar}<div class="github-account-copy">${displayName}<a href="https://github.com/${encodeURIComponent(githubUser.login)}" target="_blank" rel="noopener noreferrer" dir="ltr">@${escapeHtml(githubUser.login)}</a></div></div>
+      <button type="button" class="github-button github-logout" id="githubLogout">خروج از حساب</button><small class="auth-message" id="githubLogoutMessage"></small>
+      <p class="auth-footnote">پیشرفت درس‌ها و محتوای بارگذاری‌شده همچنان فقط در همین مرورگر ذخیره می‌شوند.</p>`);
+    document.getElementById("githubLogout").addEventListener("click", logoutFromGitHub);
+    return;
+  }
+
+  const statusMessage = githubSessionError
+    ? `<small class="auth-message">${escapeHtml(githubSessionError)}</small><button type="button" class="text-button" id="githubRetry">بررسی دوباره</button>`
+    : "";
+  openDialog("ورود یا ساخت حساب", "ادامه با GitHub",
+    `<div class="github-signin"><span class="github-mark" aria-hidden="true">GH</span><p>با حساب GitHub وارد شو یا حساب کیمیاسردت را بساز. برای ورود فقط اطلاعات عمومی پروفایل GitHub خوانده می‌شود.</p><a class="github-button" href="${GITHUB_FUNCTIONS}/github-login">ادامه با GitHub</a>${statusMessage}</div>
+    <p class="auth-footnote">ورود، پیشرفت درس‌ها را بین دستگاه‌ها همگام نمی‌کند؛ داده‌ها در همین مرورگر می‌مانند.</p>`);
+  const retryButton = document.getElementById("githubRetry");
+  if (retryButton) retryButton.addEventListener("click", async () => {
+    await refreshGitHubSession();
+    openLogin();
+  });
 }
 
+async function logoutFromGitHub() {
+  const message = document.getElementById("githubLogoutMessage");
+  const button = document.getElementById("githubLogout");
+  button.disabled = true;
+  try {
+    const response = await fetch(`${GITHUB_FUNCTIONS}/github-logout`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
+    const result = await response.json();
+    if (!response.ok || result?.ok !== true) {
+      throw new Error("GitHub sign-out failed.");
+    }
+    githubUser = null;
+    dialog.close();
+    updateLoginButton();
+    showToast("از حساب GitHub خارج شدی.");
+  } catch (error) {
+    console.error("Could not end the GitHub sign-in session.", error);
+    if (message) message.textContent = "خروج انجام نشد؛ اتصال را بررسی و دوباره تلاش کن.";
+    button.disabled = false;
+  }
+}
 
 function updateLoginButton() {
   const button = document.getElementById("loginButton");
-  button.textContent = appState.user ? `حساب ${appState.user.slice(-4)}` : "ورود / ثبت‌نام";
+  button.textContent = githubUser ? `@${githubUser.login}` : "ورود / ثبت‌نام";
+  button.setAttribute("aria-label", githubUser ? `حساب GitHub ${githubUser.login}` : "ورود یا ثبت‌نام با GitHub");
 }
 
 const TEACHER_RESOURCE_KEY = "kimiasar-teacher-resources-v1";
@@ -1568,8 +1594,23 @@ document.getElementById("quizButton").addEventListener("click", startQuiz);
 document.getElementById("loginButton").addEventListener("click", openLogin);
 document.getElementById("openContentManager").addEventListener("click", openContentManager);
 
+const authResult = new URLSearchParams(window.location.search).get("github_auth");
+if (authResult) {
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.searchParams.delete("github_auth");
+  window.history.replaceState(null, "", `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+  const messages = {
+    success: "ورود با GitHub انجام شد.",
+    cancelled: "ورود با GitHub لغو شد.",
+    invalid: "درخواست ورود معتبر نبود؛ دوباره تلاش کن.",
+    failed: "ورود انجام نشد؛ دوباره تلاش کن."
+  };
+  if (messages[authResult]) showToast(messages[authResult]);
+}
+
 root.dataset.theme = appState.theme === "dark" ? "dark" : "";
 renderChapters();
 renderPeriodicTable();
 updateLoginButton();
 renderTeacherResources();
+refreshGitHubSession();

@@ -4,14 +4,26 @@
 
 ## انتشار
 
-پوشه این سایت را به Netlify یا هر سرویس استاتیک متصل کنید و دامنه را روی آن تنظیم کنید.
+برای فعال‌بودن ورود GitHub، سایت را روی Netlify منتشر کنید تا Netlify Functions هم اجرا شوند. میزبان استاتیک دیگری به یک سرویس توابع سمت سرور سازگار و پیکربندی جداگانه نیاز دارد.
 
-برای Google Sign-In:
+## ورود با GitHub
 
-1. یک OAuth 2.0 Client ID از نوع Web application در Google Cloud Console بسازید.
-2. نشانی‌های این دامنه را در Authorized JavaScript origins اضافه کنید:
-   - `https://kimiasar.ir`
-   - نشانی آزمایشی میزبان
-3. مقدار `window.KIMIASAR_GOOGLE_CLIENT_ID` را در `config.js` قرار دهید.
+ورود و ساخت حساب با GitHub از طریق Netlify Functions انجام می‌شود. در GitHub به **Settings → Developer settings → OAuth Apps** بروید و یک OAuth App بسازید. برای انتشار اصلی، مقدار **Authorization callback URL** را دقیقاً این نشانی قرار دهید:
 
-اطلاعات درس‌ها، پیشرفت و محتوای معلم در مرورگر ذخیره می‌شود. برای سایت چندکاربری واقعی، API و دیتابیس سمت سرور لازم است.
+`https://kimiasar.ir/.netlify/functions/github-callback`
+
+در تنظیمات محیطی Netlify این متغیرها را تعریف کنید؛ `GITHUB_CLIENT_SECRET` و `SESSION_SECRET` فقط باید در محیط سرور باشند و هرگز در فایل‌های سایت قرار نگیرند:
+
+| متغیر | مقدار |
+|---|---|
+| `GITHUB_CLIENT_ID` | Client ID اپلیکیشن OAuth گیت‌هاب |
+| `GITHUB_CLIENT_SECRET` | Client secret همان اپلیکیشن |
+| `GITHUB_REDIRECT_URI` | نشانی callback بالا |
+| `SITE_URL` | `https://kimiasar.ir` |
+| `SESSION_SECRET` | مقدار تصادفی و محرمانه با حداقل ۳۲ بایت |
+
+برای ساخت `SESSION_SECRET` از یک مولد امن مانند `openssl rand -base64 48` استفاده کنید و مقدار را فقط در متغیرهای محیطی Netlify نگه دارید.
+
+آدرس callback اپ GitHub و `GITHUB_REDIRECT_URI` باید یکسان باشند. برای دامنهٔ آزمایشی یا اجرای محلی با `netlify dev`، از OAuth App جداگانه با callback همان محیط استفاده کنید. در سایت عمومی HTTPS لازم است؛ HTTP فقط برای `localhost` مجاز است.
+
+این ورود هویت GitHub را تأیید می‌کند، اما همگام‌سازی حسابی ندارد: پیشرفت درس‌ها و فایل‌ها و پیوندهای معلم در همان مرورگر ذخیره می‌شوند. همگام‌سازی بین کاربران یا دستگاه‌ها به API و فضای ذخیره‌سازی سرور جداگانه نیاز دارد.
