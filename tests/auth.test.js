@@ -3,15 +3,15 @@
 const assert = require("node:assert/strict");
 const { after, test } = require("node:test");
 const auth = require("../lib/auth");
-const login = require("../functions/github-login");
-const callback = require("../functions/github-callback");
-const session = require("../functions/github-session");
-const logout = require("../functions/github-logout");
+const login = require("../api/github-login");
+const callback = require("../api/github-callback");
+const session = require("../api/github-session");
+const logout = require("../api/github-logout");
 
 const ENVIRONMENT = {
   GITHUB_CLIENT_ID: "test-client-id",
   GITHUB_CLIENT_SECRET: "test-client-secret",
-  GITHUB_REDIRECT_URI: "https://kimiasar.ir/.netlify/functions/github-callback",
+  GITHUB_REDIRECT_URI: "https://kimiasar.ir/api/github-callback",
   SITE_URL: "https://kimiasar.ir",
   SESSION_SECRET: "test-session-secret-with-at-least-32-bytes"
 };
@@ -21,6 +21,24 @@ const originalEnvironment = Object.fromEntries(
 
 function configureEnvironment(overrides = {}) {
   Object.assign(process.env, ENVIRONMENT, overrides);
+}
+
+function createResponse() {
+  return {
+    headers: {},
+    setHeader(name, value) {
+      this.headers[name.toLowerCase()] = value;
+    },
+    end(body) {
+      this.body = body;
+    }
+  };
+}
+
+async function invoke(handler, request) {
+  const response = createResponse();
+  await handler(request, response);
+  return response;
 }
 
 function cookieValue(cookie) {
@@ -33,12 +51,12 @@ test("OAuth configuration enforces HTTPS, callback origin, and a strong session 
 
   configureEnvironment({
     SITE_URL: "http://localhost:8888",
-    GITHUB_REDIRECT_URI: "http://localhost:8888/.netlify/functions/github-callback"
+    GITHUB_REDIRECT_URI: "http://localhost:8888/api/github-callback"
   });
   assert.equal(auth.readConfig().secureCookies, false);
 
   configureEnvironment();
-  process.env.GITHUB_REDIRECT_URI = "https://kimiasar.ir.attacker.invalid/.netlify/functions/github-callback";
+  process.env.GITHUB_REDIRECT_URI = "https://kimiasar.ir.attacker.invalid/api/github-callback";
   assert.throws(() => auth.readConfig());
   configureEnvironment();
   process.env.SESSION_SECRET = "too-short";
@@ -58,9 +76,9 @@ test("signed sessions reject tampering and expired payloads", () => {
 
 test("GitHub login redirects with a CSRF state cookie", async () => {
   configureEnvironment();
-  const response = await login.handler({ httpMethod: "GET", headers: {} });
-  const authorizationUrl = new URL(response.headers.Location);
-  const [stateCookie] = response.multiValueHeaders["Set-Cookie"];
+  const response = await invoke(login, { method: "GET", headers: {} });
+  const authorizationUrl = new URL(response.headers.location);
+  const [stateCookie] = response.headers["set-cookie"];
 
   assert.equal(response.statusCode, 302);
   assert.equal(authorizationUrl.origin, "https://github.com");
@@ -72,10 +90,23 @@ test("GitHub login redirects with a CSRF state cookie", async () => {
   assert.match(stateCookie, /SameSite=Lax/);
 });
 
+test("Vercel routes use Node responses and reject unsupported methods", async () => {
+  configureEnvironment();
+  const loginResponse = await invoke(login, { method: "POST", headers: {} });
+  assert.equal(loginResponse.statusCode, 405);
+  assert.equal(loginResponse.headers.allow, "GET");
+  assert.equal(loginResponse.headers["cache-control"], "no-store");
+
+  const sessionResponse = await invoke(session, { method: "POST", headers: {} });
+  assert.equal(sessionResponse.statusCode, 405);
+  assert.equal(sessionResponse.headers.allow, "GET");
+  assert.deepEqual(JSON.parse(sessionResponse.body), { error: "Method not allowed." });
+});
+
 test("OAuth callback verifies state, exchanges the code, and creates a readable session", async () => {
   configureEnvironment();
-  const loginResponse = await login.handler({ httpMethod: "GET", headers: {} });
-  const stateCookie = loginResponse.multiValueHeaders["Set-Cookie"][0];
+  const loginResponse = await invoke(login, { method: "GET", headers: {} });
+  const stateCookie = loginResponse.headers["set-cookie"][0];
   const state = cookieValue(stateCookie);
   const originalFetch = global.fetch;
   let fetchCount = 0;
@@ -97,25 +128,25 @@ test("OAuth callback verifies state, exchanges the code, and creates a readable 
   };
 
   try {
-    const callbackResponse = await callback.handler({
-      httpMethod: "GET",
+    const callbackResponse = await invoke(callback, {
+      method: "GET",
       headers: { cookie: stateCookie.split(";")[0] },
-      queryStringParameters: { code: "one-time-code", state }
+      query: { code: "one-time-code", state }
     });
 
     assert.equal(callbackResponse.statusCode, 302);
-    assert.equal(new URL(callbackResponse.headers.Location).searchParams.get("github_auth"), "success");
+    assert.equal(new URL(callbackResponse.headers.location).searchParams.get("github_auth"), "success");
     assert.equal(fetchCount, 2);
 
-    const cookies = callbackResponse.multiValueHeaders["Set-Cookie"];
+    const cookies = callbackResponse.headers["set-cookie"];
     const sessionCookie = cookies.find(cookie => cookie.startsWith("__Host-kimiasar_session="));
     assert.ok(sessionCookie);
     assert.match(sessionCookie, /HttpOnly/);
     assert.match(sessionCookie, /Secure/);
     assert.match(sessionCookie, /SameSite=Lax/);
 
-    const sessionResponse = await session.handler({
-      httpMethod: "GET",
+    const sessionResponse = await invoke(session, {
+      method: "GET",
       headers: { cookie: sessionCookie.split(";")[0] }
     });
     assert.equal(sessionResponse.statusCode, 200);
@@ -137,12 +168,12 @@ test("OAuth callback rejects a missing or mismatched state without contacting Gi
     throw new Error("Fetch must not be called for an invalid state.");
   };
   try {
-    const response = await callback.handler({
-      httpMethod: "GET",
+    const response = await invoke(callback, {
+      method: "GET",
       headers: { cookie: "__Host-kimiasar_oauth_state=expected" },
-      queryStringParameters: { code: "one-time-code", state: "attacker-value" }
+      query: { code: "one-time-code", state: "attacker-value" }
     });
-    assert.equal(new URL(response.headers.Location).searchParams.get("github_auth"), "invalid");
+    assert.equal(new URL(response.headers.location).searchParams.get("github_auth"), "invalid");
   } finally {
     global.fetch = originalFetch;
   }
@@ -150,18 +181,18 @@ test("OAuth callback rejects a missing or mismatched state without contacting Gi
 
 test("logout requires the configured origin and expires the session cookie", async () => {
   configureEnvironment();
-  const blocked = await logout.handler({
-    httpMethod: "POST",
+  const blocked = await invoke(logout, {
+    method: "POST",
     headers: { origin: "https://attacker.invalid" }
   });
   assert.equal(blocked.statusCode, 403);
 
-  const response = await logout.handler({
-    httpMethod: "POST",
+  const response = await invoke(logout, {
+    method: "POST",
     headers: { origin: ENVIRONMENT.SITE_URL }
   });
   assert.equal(response.statusCode, 200);
-  assert.match(response.multiValueHeaders["Set-Cookie"][0], /Max-Age=0/);
+  assert.match(response.headers["set-cookie"][0], /Max-Age=0/);
 });
 
 after(() => {
