@@ -1279,7 +1279,7 @@ function showQuizResult() {
   document.getElementById("retryQuiz").addEventListener("click", startQuiz);
 }
 
-const GITHUB_FUNCTIONS = "/.netlify/functions";
+const GITHUB_FUNCTIONS = "/api";
 let githubUser = null;
 let githubSessionError = "";
 

@@ -1,18 +1,6 @@
 "use strict";
 
-const {
-  clearCookie,
-  cookieNames,
-  SESSION_TTL_SECONDS,
-  createSessionToken,
-  getCookie,
-  readConfig,
-  redirectResponse,
-  serializeCookie,
-  siteRedirect,
-  statesMatch,
-  textResponse
-} = require("../lib/auth");
+const auth = require("../lib/auth");
 
 async function fetchWithTimeout(url, options) {
   const controller = new AbortController();
@@ -24,32 +12,32 @@ async function fetchWithTimeout(url, options) {
   }
 }
 
-exports.handler = async event => {
-  if (event.httpMethod !== "GET") {
-    return { statusCode: 405, headers: { Allow: "GET", "Cache-Control": "no-store" }, body: "Method not allowed." };
+module.exports = async (request, response) => {
+  if (request.method !== "GET") {
+    return auth.textResponse(response, 405, "Method not allowed.", { Allow: "GET" });
   }
 
   let config;
   try {
-    config = readConfig();
+    config = auth.readConfig();
   } catch {
-    return textResponse(503, "ورود با GitHub هنوز برای این سایت پیکربندی نشده است.");
+    return auth.textResponse(response, 503, "ورود با GitHub هنوز برای این سایت پیکربندی نشده است.");
   }
 
-  const names = cookieNames(config.secureCookies);
-  const stateCookie = getCookie(event, names.state);
-  const query = event.queryStringParameters || {};
-  const stateCookieRemoval = clearCookie(names.state, config.secureCookies);
+  const names = auth.cookieNames(config.secureCookies);
+  const stateCookie = auth.getCookie(request, names.state);
+  const query = request.query || {};
+  const stateCookieRemoval = auth.clearCookie(names.state, config.secureCookies);
 
-  if (!statesMatch(stateCookie, query.state)) {
-    return redirectResponse(siteRedirect(config, "invalid"), [stateCookieRemoval]);
+  if (!auth.statesMatch(stateCookie, query.state)) {
+    return auth.redirectResponse(response, auth.siteRedirect(config, "invalid"), [stateCookieRemoval]);
   }
   if (query.error) {
     const result = query.error === "access_denied" ? "cancelled" : "failed";
-    return redirectResponse(siteRedirect(config, result), [stateCookieRemoval]);
+    return auth.redirectResponse(response, auth.siteRedirect(config, result), [stateCookieRemoval]);
   }
   if (typeof query.code !== "string" || !query.code || query.code.length > 2048) {
-    return redirectResponse(siteRedirect(config, "failed"), [stateCookieRemoval]);
+    return auth.redirectResponse(response, auth.siteRedirect(config, "failed"), [stateCookieRemoval]);
   }
 
   try {
@@ -106,15 +94,15 @@ exports.handler = async event => {
       name: typeof profile.name === "string" ? profile.name.slice(0, 100) : "",
       avatarUrl
     };
-    const session = createSessionToken(user, config.sessionSecret);
-    const sessionCookie = serializeCookie(
+    const session = auth.createSessionToken(user, config.sessionSecret);
+    const sessionCookie = auth.serializeCookie(
       names.session,
       session,
-      SESSION_TTL_SECONDS,
+      auth.SESSION_TTL_SECONDS,
       config.secureCookies
     );
-    return redirectResponse(siteRedirect(config, "success"), [sessionCookie, stateCookieRemoval]);
+    return auth.redirectResponse(response, auth.siteRedirect(config, "success"), [sessionCookie, stateCookieRemoval]);
   } catch {
-    return redirectResponse(siteRedirect(config, "failed"), [stateCookieRemoval]);
+    return auth.redirectResponse(response, auth.siteRedirect(config, "failed"), [stateCookieRemoval]);
   }
 };
