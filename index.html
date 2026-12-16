@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="کیمیاسرد؛ آموزش تعاملی شیمی دهم با درس‌های کتاب درسی، جدول تناوبی پویا، آزمون و پیگیری پیشرفت." />
+    <meta name="robots" content="index,follow" />
+    <meta name="theme-color" content="#315dcc" />
+    <link rel="canonical" href="https://kimiasar.ir/" />
+    <meta property="og:title" content="کیمیاسرد | یادگیری شیمی دهم" />
+    <meta property="og:description" content="شیمی دهم را با درس‌های تعاملی، جدول تناوبی و آزمون یاد بگیر." />
+    <meta property="og:url" content="https://kimiasar.ir/" />
+    <title>کیمیاسرد | آموزش تعاملی شیمی دهم</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="config.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="صفحه اصلی کیمیاسرد">
+        <span class="brand-mark" aria-hidden="true">K</span>
+        <span>کیمیاسرد</span>
+      </a>
+      <nav class="nav-links" aria-label="ناوبری اصلی">
+        <a class="active" href="#lessons">درس‌ها</a>
+        <a href="#periodic">جدول تناوبی</a>
+        <a href="#booklets">جزوه‌ها</a>
+        <a href="#videos">فیلم‌ها</a>
+        <a href="#quiz">آزمون</a>
+      </nav>
+      <div class="header-actions">
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="تغییر حالت رنگ"><span>☀</span><span class="toggle-track"><span class="toggle-thumb"></span></span><span>☾</span></button>
+        <button class="login-button" id="loginButton" type="button">ورود / ثبت‌نام</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span></span> همراه یادگیری شیمی دهم</div>
+          <h1>شیمی را بفهم،<br />نه فقط حفظ کن.</h1>
+          <p>درس‌های تعاملی شیمی دهم، شکل‌های آموزشی، جدول تناوبی و آزمون‌هایی که واقعاً دانش تو را می‌سنجند.</p>
+          <a class="primary-button" href="#lessons">شروع یادگیری <span aria-hidden="true">←</span></a>
+        </div>
+        <div class="hero-visual" aria-label="نمایش مدل مولکول آب">
+          <div class="molecule molecule-one">H</div><div class="bond bond-one"></div>
+          <div class="molecule molecule-center">O</div><div class="bond bond-two"></div>
+          <div class="molecule molecule-two">H</div>
+          <span class="hero-caption">مدل ساده‌شدهٔ مولکول آب</span>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="آمار واقعی یادگیری">
+        <article><span class="stat-icon stat-blue">▤</span><div><strong>۳ فصل</strong><small>دوره یادگیری شیمی دهم</small></div></article>
+        <article><span class="stat-icon stat-purple">◎</span><div><strong>۱۱۸ عنصر</strong><small>جدول تعاملی</small></div></article>
+        <article><span class="stat-icon stat-green">✓</span><div><strong id="overallProgress">۰٪</strong><small>پیشرفت ثبت‌شدهٔ شما</small></div></article>
+      </section>
+
+      <section class="lessons-section" id="lessons">
+        <div class="section-heading">
+          <div><span class="section-kicker">یادگیری گام‌به‌گام</span><h2>فصل‌های شیمی دهم</h2></div>
+          <span class="source-note">مجموعه یادگیری تعاملی کیمیاسرد</span>
+        </div>
+        <div class="lesson-grid" id="lessonGrid"></div>
+      </section>
+
+      <section class="periodic-section" id="periodic">
+        <div class="section-heading">
+          <div><span class="section-kicker">ابزار تعاملی</span><h2>جدول تناوبی عنصرها</h2></div>
+          <span class="source-note">روی هر خانه بزن تا اطلاعات عنصر را ببینی</span>
+        </div>
+        <div class="periodic-card">
+          <div class="periodic-toolbar">
+            <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="elementSearch" type="search" placeholder="جست‌وجو: نام، نماد یا عدد اتمی" /></label>
+            <div class="category-legend" id="categoryLegend"></div>
+          </div>
+          <div class="periodic-scroll"><div class="periodic-grid" id="periodicGrid" aria-label="جدول تناوبی عناصر"></div></div>
+          <div class="element-detail" id="elementDetail" aria-live="polite">
+            <div class="element-placeholder">برای دیدن عدد اتمی، گروه، دوره و دسته‌بندی، یکی از عنصرها را انتخاب کن.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="resource-section" id="booklets">
+        <div class="section-heading">
+          <div><span class="section-kicker">منبع تکمیلی</span><h2>جزوه‌های سه فصل</h2></div>
+          <span class="source-note">مدیریت‌شده توسط معلم؛ فایل‌ها از اینجا بارگذاری می‌شوند</span>
+        </div>
+        <div class="resource-grid booklet-grid" id="bookletGrid"></div>
+        <div class="teacher-upload-bar"><p>این بخش توسط معلم مدیریت می‌شود.</p><button type="button" id="openContentManager">افزودن جزوه یا فیلم</button></div>
+      </section>
+
+      <section class="resource-section" id="videos">
+        <div class="section-heading">
+          <div><span class="section-kicker">یادگیری تصویری</span><h2>فیلم‌های آموزشی شیمی دهم</h2></div>
+          <span class="source-note">ویدیوهای معرفی‌شده توسط معلم</span>
+        </div>
+        <div class="resource-grid video-grid" id="videoGrid"></div>
+      </section>
+
+      <section class="quiz-section" id="quiz">
+        <div class="quiz-card">
+          <div class="quiz-icon">؟</div>
+          <div class="quiz-copy"><span>تمرین بازیابی مبحثی</span><h2>آمادگی‌ات را بسنج</h2><p>یک فصل، مبحث و سطح را انتخاب کن؛ نمونه‌سؤال آسان تا سخت را حل کن.</p></div>
+          <button type="button" class="quiz-button" id="quizButton">انتخاب آزمون</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>سازنده: آریو حکمت</p>
+      <p>مدرسه شاهد سردشت</p>
+      <p>دبیر مربوطه: آوات عباسی — سرگروه شیمی شهرستان سردشت</p>
+    </footer>
+
+    <dialog class="app-dialog" id="appDialog" aria-labelledby="dialogTitle">
+      <div class="dialog-shell">
+        <div class="dialog-header"><div><span class="section-kicker" id="dialogKicker"></span><h2 id="dialogTitle"></h2></div><button class="icon-button" id="closeDialog" type="button" aria-label="بستن">×</button></div>
+        <div class="dialog-content" id="dialogContent"></div>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="script.js"></script>
+  </body>
+</html>

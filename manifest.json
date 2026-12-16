@@ -1,0 +1,12 @@
+{
+  "name": "کیمیاسرد",
+  "short_name": "کیمیاسرد",
+  "description": "آموزش تعاملی شیمی دهم",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "fa",
+  "dir": "rtl",
+  "background_color": "#f4f7fb",
+  "theme_color": "#315dcc"
+}
