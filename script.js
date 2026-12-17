@@ -1280,10 +1280,16 @@ function showQuizResult() {
 }
 
 const GITHUB_FUNCTIONS = "/api";
+const isGitHubPagesDemo = window.location.hostname.endsWith(".github.io");
 let githubUser = null;
 let githubSessionError = "";
 
 async function refreshGitHubSession() {
+  if (isGitHubPagesDemo) {
+    updateLoginButton();
+    return false;
+  }
+
   githubSessionError = "";
   try {
     const response = await fetch(`${GITHUB_FUNCTIONS}/github-session`, {
@@ -1307,6 +1313,13 @@ async function refreshGitHubSession() {
 }
 
 function openLogin() {
+  if (isGitHubPagesDemo) {
+    openDialog("ورود در دسترس نیست", "نسخهٔ نمایشی GitHub Pages",
+      `<div class="github-signin"><span class="github-mark" aria-hidden="true">GH</span><p>ورود با GitHub در این نسخهٔ نمایشیِ ایستا فعال نیست.</p></div>
+      <p class="auth-footnote">پیشرفت درس‌ها و فایل‌های بارگذاری‌شده فقط در همین مرورگر ذخیره می‌شوند و با معلم یا دستگاه‌های دیگر به اشتراک گذاشته نمی‌شوند.</p>`);
+    return;
+  }
+
   if (githubUser) {
     const avatar = githubUser.avatarUrl
       ? `<img class="github-avatar" src="${escapeAttribute(githubUser.avatarUrl)}" alt="">`
@@ -1362,8 +1375,12 @@ async function logoutFromGitHub() {
 
 function updateLoginButton() {
   const button = document.getElementById("loginButton");
-  button.textContent = githubUser ? `@${githubUser.login}` : "ورود / ثبت‌نام";
-  button.setAttribute("aria-label", githubUser ? `حساب GitHub ${githubUser.login}` : "ورود یا ثبت‌نام با GitHub");
+  button.textContent = isGitHubPagesDemo
+    ? "ورود در دسترس نیست"
+    : githubUser ? `@${githubUser.login}` : "ورود / ثبت‌نام";
+  button.setAttribute("aria-label", isGitHubPagesDemo
+    ? "ورود با GitHub در نسخهٔ نمایشی در دسترس نیست"
+    : githubUser ? `حساب GitHub ${githubUser.login}` : "ورود یا ثبت‌نام با GitHub");
 }
 
 const TEACHER_RESOURCE_KEY = "kimiasar-teacher-resources-v1";
